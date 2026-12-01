@@ -95,8 +95,11 @@ def eval_policy(
             robot_interface[key] for key in ["arm_ctrl", "arm_ik", "ee_shared_mem", "arm_dof", "ee_dof"]
         )
 
-        # Get initial pose from the first step of the dataset
-        from_idx = dataset.meta.episodes["dataset_from_index"][0]
+        # Get initial pose from the first step of episode `--episodes` (default 0). Pick an
+        # episode whose demo starts moving right away: a policy started in a pose where its
+        # demo waited (e.g. a long idle test episode) can just wait forever closed-loop.
+        from_idx = dataset.meta.episodes["dataset_from_index"][cfg.episodes]
+        logger_mp.info(f"Start pose: first frame of episode {cfg.episodes}")
         step = dataset[from_idx]
         init_arm_pose = step["observation.state"][:arm_dof].cpu().numpy()
 
