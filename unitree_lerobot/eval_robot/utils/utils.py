@@ -179,6 +179,9 @@ class EvalRealConfig:
     last_command_as_hand_state: bool = False
     # Matches checkpoints trained on scripts/patch_stack_block_hand_state.py --binarize-hand.
     round_hand_binary: bool = False
+    # Diagnostics: save every step's observation.state + action (and the head image every
+    # 10th step) to this .npz on exit (incl. Ctrl-C), for replaying a live run offline.
+    debug_dump: str = ""
 
     rename_map: dict[str, str] = field(default_factory=dict)
 

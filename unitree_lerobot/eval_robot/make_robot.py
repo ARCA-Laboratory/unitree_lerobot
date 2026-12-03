@@ -203,8 +203,14 @@ def process_images_and_observations(img_client, camera_config, arm_ctrl):
         if camera_config['head_camera']['enable_zmq']:
             head_img = img_client.get_head_frame()
             if head_img is not None:
-                observation["observation.images.cam_left_high"] = to_tensor_rgb(head_img.bgr[:, :camera_config['head_camera']['image_shape'][1]//2])
-                observation["observation.images.cam_right_high"] = to_tensor_rgb(head_img.bgr[:, camera_config['head_camera']['image_shape'][1]//2:])
+                if camera_config['head_camera'].get('binocular', True):
+                    observation["observation.images.cam_left_high"] = to_tensor_rgb(head_img.bgr[:, :camera_config['head_camera']['image_shape'][1]//2])
+                    observation["observation.images.cam_right_high"] = to_tensor_rgb(head_img.bgr[:, camera_config['head_camera']['image_shape'][1]//2:])
+                else:
+                    # Mono head cam: teleop_hand_and_arm.py records the FULL frame as color_0
+                    # (-> cam_left_high), so feed the full frame. Splitting it in half here fed
+                    # the policy a 320-wide left crop it never saw in training.
+                    observation["observation.images.cam_left_high"] = to_tensor_rgb(head_img.bgr)
             else:
                 logger_mp.warning("Head image is None!")
 

@@ -69,6 +69,7 @@ def eval_policy(
         postprocessor.reset()
 
     image_client = None
+    dump = {"t": [], "state": [], "action": [], "img_idx": [], "img": []}  # --debug_dump
     try:
         # --- Setup Phase ---
         image_client, camera_config = setup_image_client(cfg)
@@ -152,6 +153,14 @@ def eval_policy(
                     robot_type=None,
                 )
                 action_np = action.cpu().numpy()
+                if cfg.debug_dump:
+                    dump["t"].append(time.time()); dump["state"].append(state_tensor.numpy().copy())
+                    dump["action"].append(action_np.copy())
+                    if idx % 10 == 0 and observation.get("observation.images.cam_left_high") is not None:
+                        dump["img_idx"].append(idx); dump["img"].append(observation["observation.images.cam_left_high"].numpy().copy())
+                    if idx < 3:
+                        im = observation.get("observation.images.cam_left_high")
+                        logger_mp.info(f"[debug] step {idx}: image {None if im is None else tuple(im.shape)}, state {np.round(state_tensor.numpy(), 3)}, action {np.round(action_np, 3)}")
                 # 3. Execute Action
                 arm_action = action_np[:arm_dof]
                 tau = arm_ik.solve_tau(arm_action)
@@ -185,6 +194,10 @@ def eval_policy(
     except Exception as e:
         logger_mp.info(f"An error occurred: {e}")
     finally:
+        if cfg.debug_dump and dump["state"]:
+            np.savez_compressed(cfg.debug_dump, t=np.array(dump["t"]), state=np.array(dump["state"]), action=np.array(dump["action"]),
+                                img_idx=np.array(dump["img_idx"]), img=np.array(dump["img"]) if dump["img"] else np.zeros(0))
+            logger_mp.info(f"[debug] saved {len(dump['state'])} steps to {cfg.debug_dump}")
         if image_client:
             image_client.close()
 
