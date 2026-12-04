@@ -8,6 +8,7 @@ import time
 import torch
 import logging
 
+import cv2
 import numpy as np
 from pprint import pformat
 from dataclasses import asdict
@@ -70,6 +71,7 @@ def eval_policy(
 
     image_client = None
     dump = {"t": [], "state": [], "action": [], "img_idx": [], "img": []}  # --debug_dump
+    video_writer = None  # --record_video
     try:
         # --- Setup Phase ---
         image_client, camera_config = setup_image_client(cfg)
@@ -153,6 +155,11 @@ def eval_policy(
                     robot_type=None,
                 )
                 action_np = action.cpu().numpy()
+                if cfg.record_video and observation.get("observation.images.cam_left_high") is not None:
+                    im = observation["observation.images.cam_left_high"].numpy()
+                    if video_writer is None:
+                        video_writer = cv2.VideoWriter(cfg.record_video, cv2.VideoWriter_fourcc(*"mp4v"), cfg.frequency, (im.shape[1], im.shape[0]))
+                    video_writer.write(cv2.cvtColor(im, cv2.COLOR_RGB2BGR))
                 if cfg.debug_dump:
                     dump["t"].append(time.time()); dump["state"].append(state_tensor.numpy().copy())
                     dump["action"].append(action_np.copy())
@@ -194,6 +201,9 @@ def eval_policy(
     except Exception as e:
         logger_mp.info(f"An error occurred: {e}")
     finally:
+        if video_writer is not None:
+            video_writer.release()
+            logger_mp.info(f"[video] saved {cfg.record_video}")
         if cfg.debug_dump and dump["state"]:
             np.savez_compressed(cfg.debug_dump, t=np.array(dump["t"]), state=np.array(dump["state"]), action=np.array(dump["action"]),
                                 img_idx=np.array(dump["img_idx"]), img=np.array(dump["img"]) if dump["img"] else np.zeros(0))

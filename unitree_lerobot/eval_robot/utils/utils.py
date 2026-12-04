@@ -182,6 +182,8 @@ class EvalRealConfig:
     # Diagnostics: save every step's observation.state + action (and the head image every
     # 10th step) to this .npz on exit (incl. Ctrl-C), for replaying a live run offline.
     debug_dump: str = ""
+    # Save the full head-camera feed the policy sees (every step, 30 fps) to this .mp4.
+    record_video: str = ""
 
     rename_map: dict[str, str] = field(default_factory=dict)
 
